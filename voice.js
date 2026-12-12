@@ -1,10 +1,10 @@
 // Shared by the three independent Pages sites. Only completed speech can reveal.
 const ui = {
-  it: ['Ascolta', 'Interrompi', 'Voce locale', 'Caricamento del modello…', 'Parla ora', 'Analisi…', 'Microfono o servizio non disponibile. Controlla i permessi o cambia modalità.', 'Detta o scrivi', 'Invia', 'La modalità locale scarica un modello. Il browser può elaborare la voce online.', 'Pronto', 'Nessuna corrispondenza sicura.'],
-  de: ['Zuhören', 'Stoppen', 'Lokale Spracherkennung', 'Modell wird geladen…', 'Jetzt sprechen', 'Analyse…', 'Mikrofon oder Dienst nicht verfügbar. Prüfe die Berechtigungen oder wechsle den Modus.', 'Diktieren oder tippen', 'Senden', 'Der lokale Modus lädt ein Modell herunter. Der Browser kann Sprache online verarbeiten.', 'Bereit', 'Keine eindeutige Übereinstimmung.'],
-  fr: ['Écouter', 'Arrêter', 'Voix locale', 'Chargement du modèle…', 'Parlez maintenant', 'Analyse…', 'Micro ou service indisponible. Vérifiez les autorisations ou changez de mode.', 'Dicter au clavier ou saisir', 'Valider', 'Mode local · téléchargement initial du modèle. En mode navigateur, le service peut traiter la voix en ligne.', 'Prêt', 'Aucune correspondance certaine.'],
-  en: ['Listen', 'Stop', 'Local speech', 'Loading model…', 'Speak now', 'Processing…', 'Check microphone permissions or change mode.', 'Keyboard dictation or text', 'Submit', 'Local mode downloads a model once. Browser speech may process audio online.', 'Ready', 'No clear match.'],
-  es: ['Escuchar', 'Parar', 'Voz local', 'Cargando modelo…', 'Habla ahora', 'Analizando…', 'Comprueba el micrófono o cambia de modo.', 'Dictado del teclado o texto', 'Enviar', 'El modo local descarga un modelo. El navegador puede procesar la voz en línea.', 'Listo', 'Sin coincidencia clara.']
+  it: ['Ascolta', 'Annulla', 'Voce locale', 'Caricamento del modello…', 'Parla ora', 'Analisi…', 'Microfono o servizio non disponibile. Controlla i permessi o cambia modalità.', 'Detta o scrivi', 'Invia', 'La modalità locale scarica un modello. Il browser può elaborare la voce online.', 'Pronto', 'Nessuna corrispondenza sicura.'],
+  de: ['Zuhören', 'Abbrechen', 'Lokale Spracherkennung', 'Modell wird geladen…', 'Jetzt sprechen', 'Analyse…', 'Mikrofon oder Dienst nicht verfügbar. Prüfe die Berechtigungen oder wechsle den Modus.', 'Diktieren oder tippen', 'Senden', 'Der lokale Modus lädt ein Modell herunter. Der Browser kann Sprache online verarbeiten.', 'Bereit', 'Keine eindeutige Übereinstimmung.'],
+  fr: ['Écouter', 'Annuler', 'Voix locale', 'Chargement du modèle…', 'Parlez maintenant', 'Analyse…', 'Micro ou service indisponible. Vérifiez les autorisations ou changez de mode.', 'Dicter au clavier ou saisir', 'Valider', 'Mode local · téléchargement initial du modèle. En mode navigateur, le service peut traiter la voix en ligne.', 'Prêt', 'Aucune correspondance certaine.'],
+  en: ['Listen', 'Cancel', 'Local speech', 'Loading model…', 'Speak now', 'Processing…', 'Check microphone permissions or change mode.', 'Keyboard dictation or text', 'Submit', 'Local mode downloads a model once. Browser speech may process audio online.', 'Ready', 'No clear match.'],
+  es: ['Escuchar', 'Cancelar', 'Voz local', 'Cargando modelo…', 'Habla ahora', 'Analizando…', 'Comprueba el micrófono o cambia de modo.', 'Dictado del teclado o texto', 'Enviar', 'El modo local descarga un modelo. El navegador puede procesar la voz en línea.', 'Listo', 'Sin coincidencia clara.']
 }[language];
 
 function clean(text) {
@@ -85,10 +85,22 @@ local.onchange = () => {
   if (!get('answer').textContent) render('idle', ui[10]);
 };
 let session, worker, revealed = false;
+
+// Keep the foreground page awake while the phone is lying face down.
+// The OS may decline. Speech must still work without this optional API.
+async function keepAwake(s) {
+  try {
+    if (!window.navigator?.wakeLock) return;
+    const lock = await window.navigator.wakeLock.request('screen');
+    if (session === s) s.lock = lock;
+    else await lock.release();
+  } catch { /* unsupported or disabled by power saving */ }
+}
 function endListening(message = ui[10]) {
   const previous = session;
   session = null;
   previous?.dispose?.();
+  previous?.lock?.release().catch(() => {});
 
   rehearsal.disabled = false;
   local.disabled = !Native;
@@ -97,11 +109,11 @@ function endListening(message = ui[10]) {
 const transcript = get('transcript');
 const rehearsal = get('rehearsal');
 const labels = {
-  fr: ['Détecté', 'Recommencer', 'Analyse après une pause', 'Trop de phrases en attente. Laissez une pause entre les phrases.'],
-  en: ['Detected', 'Try again', 'Analysis after a pause', 'Too many phrases queued. Pause between phrases.'],
-  it: ['Rilevato', 'Ricomincia', 'Analisi dopo una pausa', 'Troppe frasi in attesa. Fai una pausa tra le frasi.'],
-  es: ['Detectado', 'Repetir', 'Análisis tras una pausa', 'Demasiadas frases pendientes. Deja una pausa entre frases.'],
-  de: ['Erkannt', 'Wiederholen', 'Analyse nach einer Pause', 'Zu viele Sätze in der Warteschlange. Lege Sprechpausen ein.']
+  fr: ['Détecté', 'Recommencer', 'Détection automatique · faites une courte pause', 'Trop de phrases en attente. Laissez une pause entre les phrases.'],
+  en: ['Detected', 'Try again', 'Automatic detection · pause briefly', 'Too many phrases queued. Pause between phrases.'],
+  it: ['Rilevato', 'Ricomincia', 'Rilevamento automatico · fai una breve pausa', 'Troppe frasi in attesa. Fai una pausa tra le frasi.'],
+  es: ['Detectado', 'Repetir', 'Detección automática · haz una breve pausa', 'Demasiadas frases pendientes. Deja una pausa entre frases.'],
+  de: ['Erkannt', 'Wiederholen', 'Automatische Erkennung · kurz pausieren', 'Zu viele Sätze in der Warteschlange. Lege Sprechpausen ein.']
 }[language];
 
 // Preserve punctuation, accents and case while matching normalized tokens.
@@ -252,9 +264,10 @@ async function localStart(s) {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     if (session !== s) return stream.getTracks().forEach(t => t.stop());
     stream.getAudioTracks()[0].onended = fail;
-    await context.audioWorklet.addModule('./capture.js');
+    await context.audioWorklet.addModule('./capture.js?v=4');
     if (session !== s) return;
     node = new AudioWorkletNode(context, 'capture');
+    node.onprocessorerror = fail;
     const source = context.createMediaStreamSource(stream);
     worker ??= new Worker('./whisper.js', {type:'module'});
     worker.onerror = fail;
@@ -293,9 +306,17 @@ async function localStart(s) {
     };
     node.port.onmessage = ({data}) => {
       if (session !== s) return;
-      if (queued.length >= 4) return endListening(labels[3]);
-      node.port.postMessage('listen');
-      queued.push(data);
+      // Batch short phrases on slower phones instead of stopping after four pauses.
+      const last = queued[queued.length - 1];
+      if (last && last.length + data.length <= 16 * context.sampleRate) {
+        const batch = new Float32Array(last.length + data.length);
+        batch.set(last);
+        batch.set(data, last.length);
+        queued[queued.length - 1] = batch;
+      } else {
+        if (queued.length >= 4) return endListening(labels[3]);
+        queued.push(data);
+      }
       processNext();
     };
     worker.postMessage({language});
@@ -306,6 +327,7 @@ get('listen').onclick = () => {
   if (session) return endListening();
   revealed = false;
   session = {history:''};
+  keepAwake(session);
   get('manual').setCustomValidity('');
   resetText();
   rehearsal.disabled = true;
