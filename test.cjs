@@ -3,12 +3,14 @@ let total=0;
 for(const repo of ['Passport']){
  for(const p of ['index','en','sp','it','de']){
   const nodes={},urls=[];
-  const el=id=>nodes[id]??={setAttribute(){},setCustomValidity(){},prepend(){},options:[],add(opt){this.options.push(opt);this.value??=opt.value},append(){}};
+  const block=()=>({children:[],append(child){this.children.push(child)}});
+  const span=tag=>({tag,textContent:''});
+  const el=id=>nodes[id]??={classList:{toggle(){},remove(){}},replaceChildren(f){this.children=f?.children||[];this.textContent=this.children.map(x=>x.textContent).join('')},setAttribute(){},setCustomValidity(){},prepend(){},options:[],add(opt){this.options.push(opt);this.value??=opt.value},append(){}};
   const ctx=vm.createContext({window:{addEventListener(){},SpeechRecognition:class {
    start(){ctx.engine=this;this.onstart()}
    abort(){this.onend()}
   }},location:{assign(url){urls.push(url)}},Option:class{constructor(text,value){Object.assign(this,{text,value})}},
-  document:{body:{},querySelectorAll:()=>[],title:repo,addEventListener(){},getElementById:el,createElement:el,querySelector:s=>el(s==='details p'?'p':s)},clearTimeout,setTimeout});
+  document:{body:{},querySelectorAll:()=>[],title:repo,addEventListener(){},getElementById:el,createDocumentFragment:block,createElement:t=>["mark","span"].includes(t)?span(t):el(t),querySelector:s=>el(s==='details p'?'p':s)},URL,clearTimeout,setTimeout});
   const run=s=>vm.runInContext(s,ctx);
   const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
   for(const [,file,code] of read(p+'.html').matchAll(/<script(?: src="([^"]+)")?>(.*?)<\/script>/g))run(file?read(file.split("?")[0]):code);
@@ -16,6 +18,12 @@ for(const repo of ['Passport']){
     let count=0,errors=[];
     function check(input,expected){
       const actual=decodeSpeech(clean(input));
+      if (expected) {
+        const rendered=displaySpeech({history:input});
+        const markup=document.getElementById('transcript');
+        if (rendered!==expected || markup.textContent!==input ||
+            !markup.children.some(node=>node.tag==='mark')) errors.push(['markup',input]);
+      }
       if(actual!==expected)errors.push([input,expected,actual]);
       count++;
     }
@@ -45,6 +53,34 @@ for(const repo of ['Passport']){
   ctx.engine.onerror({error:'not-allowed'});
   assert.equal(ctx.document.body.className,'error');
   assert.equal(run('session'),null);
+  if (p === 'index') {
+    const [phrase, expected, answer] = {
+      MindCard:['Au final, tu as choisi une carte par intuition.', ['Au final','choisi','intuition'], 'Neuf de Cœur'],
+      Passport:['Tu avais le huit de CŒUR !', ['huit de CŒUR'], 'drapeau de la France'],
+      MasterPiece:['Parmi les deux chanteurs, la 2ème chanson.', ['deux chanteurs','2ème'], 'New York, New York (chanson)']
+    }[repo];
+    el('rehearsal').checked=true;
+    el('listen').onclick();
+    const speak=(...tokens)=>ctx.engine.onresult({results:tokens.map(([transcript,isFinal])=>Object.assign([{transcript}],{isFinal}))});
+    const prefix='bonjour '.repeat(60)+'<test>';
+    speak([prefix,true],[phrase,false]);
+    const marks=()=>el('transcript').children.filter(x=>x.tag==='mark');
+    assert.deepEqual(marks().map(x=>x.textContent),expected);
+    assert.ok(marks().every(x=>x.className==='draft'));
+    assert.equal(el('transcript').textContent,prefix+' '+phrase);
+    speak([prefix,true],['correction',false]);
+    assert.equal(marks().length,0);
+    speak([prefix,true],[phrase,true]);
+    assert.equal(el('transcript').textContent,prefix+' '+phrase);
+    assert.deepEqual(marks().map(x=>x.textContent),expected);
+    assert.equal(el('answer').textContent,answer);
+    assert.equal(urls.length,0);
+    assert.equal(run('session'),null);
+    el('clear').onclick();
+    assert.equal(el('transcript').textContent,'');
+    el('rehearsal').checked=false;
+  }
+
 
  }
 }

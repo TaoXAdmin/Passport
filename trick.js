@@ -19,17 +19,35 @@ for (const [word, value] of Object.entries(aliases)) variants.set(word, value);
 function canonical(text) {
   return text.split(' ').map(word => variants.get(word) ?? word).join(' ');
 }
-function decodeSpeech(text) {
-  // German dictation often joins the suit and rank, e.g. Herzdame.
-  if (language === 'de') {
-    text = text.replace(/\b(herz|pik|kreuz|karo)(ass?|bube?|dame|konig|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|10|[2-9])\b/g, '$1 $2');
-  }
-  const phrase = ' ' + canonical(text) + ' ';
-  const found = new Set();
+let phrases;
+function buildPhrases() {
+  phrases = new Map();
   for (const [card, country] of Object.entries(cardToCountry)) {
     const key = canonical(clean(card));
-    if (phrase.includes(' ' + key + ' ') ||
-        (language === 'de' && phrase.includes(' ' + key.split(' ').reverse().join(' ') + ' '))) found.add(country);
+    phrases.set(key, country);
+    if (language === 'de') phrases.set(key.split(' ').reverse().join(' '), country);
+  }
+}
+
+function decodeSpeech(text, hit = () => {}) {
+  if (!phrases) buildPhrases();
+  // Keep the original token index for compounds such as "Herzdame".
+  const words = [], source = [];
+  text.split(' ').forEach((word, i) => {
+    if (language === 'de') word = word.replace(/\b(herz|pik|kreuz|karo)(ass?|bube?|dame|konig|zwei|drei|vier|funf|sechs|sieben|acht|neun|zehn|10|[2-9])\b/g, '$1 $2');
+    for (const part of canonical(word).split(' ')) {
+      words.push(part);
+      source.push(i);
+    }
+  });
+  const found = new Set();
+  const length = language === 'de' ? 2 : 3;
+  for (let i = 0; i + length <= words.length; i++) {
+    const country = phrases.get(words.slice(i, i + length).join(' '));
+    if (country) {
+      hit(source[i], source[i + length - 1] + 1);
+      found.add(country);
+    }
   }
   if (found.size === 1) return images([...found][0]);
 }

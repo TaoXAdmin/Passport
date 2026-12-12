@@ -20,6 +20,7 @@ const get = id => document.getElementById(id);
 const Native = window.SpeechRecognition || window.webkitSpeechRecognition;
 const local = get('local');
 local.checked = local.disabled = !Native;
+try { if (Native) local.checked = localStorage.getItem('prophet.local') === '1'; } catch {}
 get('mode').textContent = ui[2];
 get('note').textContent = ui[9];
 get('manual').placeholder = ui[7];
@@ -77,30 +78,111 @@ function render(state, message) {
   document.body.className = (session ? 'active ' : '') + state;
   get('status').textContent = message;
   get('action').textContent = session ? ui[1] : state === 'error' ? copy[0] : ui[0];
-  get('caption').textContent = local.checked ? copy[3] : copy[4];
+  get('caption').textContent = local.checked ? labels[2] : copy[4];
 }
-local.onchange = () => render('idle', ui[10]);
+local.onchange = () => {
+  try { localStorage.setItem('prophet.local', local.checked ? '1' : '0'); } catch {}
+  if (!get('answer').textContent) render('idle', ui[10]);
+};
 let session, worker, revealed = false;
 function endListening(message = ui[10]) {
   const previous = session;
   session = null;
   previous?.dispose?.();
 
+  rehearsal.disabled = false;
   local.disabled = !Native;
   render(message === ui[10] ? 'idle' : 'error', message);
 }
-function accept(s, text) {
-  s.history = (s.history + ' ' + text).trim().split(/\s+/).slice(-40).join(' ');
-  get('transcript').textContent = s.history;
-  const url = decodeSpeech(clean(s.history));
-  if (url && !revealed) {
-    revealed = true;
-    endListening();
-    get('manual').value = '';
-    get('transcript').textContent = '';
-    render('success', copy[2]);
-    location.assign(url);
+const transcript = get('transcript');
+const rehearsal = get('rehearsal');
+const labels = {
+  fr: ['Détecté', 'Recommencer', 'Analyse après une pause', 'Trop de phrases en attente. Laissez une pause entre les phrases.'],
+  en: ['Detected', 'Try again', 'Analysis after a pause', 'Too many phrases queued. Pause between phrases.'],
+  it: ['Rilevato', 'Ricomincia', 'Analisi dopo una pausa', 'Troppe frasi in attesa. Fai una pausa tra le frasi.'],
+  es: ['Detectado', 'Repetir', 'Análisis tras una pausa', 'Demasiadas frases pendientes. Deja una pausa entre frases.'],
+  de: ['Erkannt', 'Wiederholen', 'Analyse nach einer Pause', 'Zu viele Sätze in der Warteschlange. Lege Sprechpausen ein.']
+}[language];
+
+// Preserve punctuation, accents and case while matching normalized tokens.
+// The 40-token decision window is independent of the full text on screen.
+function displaySpeech(s, draft = '') {
+  const text = [s.history, draft.trim()].filter(Boolean).join(' ');
+  const tokens = Array.from(text.matchAll(/[\p{L}\p{M}\p{N}]+/gu))
+    .filter(match => clean(match[0]));
+  const recent = tokens.slice(-40);
+  const hits = [];
+  const url = decodeSpeech(clean(recent.map(m => m[0]).join(' ')), (start, end) => {
+    const last = recent[end - 1];
+    hits.push([recent[start].index, last.index + last[0].length]);
+  });
+  // Keep confirmed marks when their words leave the decision window.
+  const cutoff = recent[0]?.index ?? 0;
+  const ranges = [...(s.hits || []).filter(([, end]) => end <= cutoff), ...hits];
+  if (!draft) s.hits = ranges;
+  const follow = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 38;
+  const fragment = document.createDocumentFragment();
+  function append(start, end, marked) {
+    if (start >= end) return;
+    if (start < s.history.length && end > s.history.length) {
+      append(start, s.history.length, marked);
+      append(s.history.length, end, marked);
+      return;
+    }
+    const node = document.createElement(marked ? 'mark' : 'span');
+    if (start >= s.history.length) node.className = 'draft';
+    node.textContent = text.slice(start, end);
+    fragment.append(node);
   }
+  let cursor = 0;
+  for (const [start, end] of ranges) {
+    append(cursor, start, false);
+    append(Math.max(cursor, start), end, true);
+    cursor = Math.max(cursor, end);
+  }
+  append(cursor, text.length, false);
+  transcript.replaceChildren(fragment);
+  get('stage').classList.toggle('has-text', !!text);
+  if (follow) transcript.scrollTop = transcript.scrollHeight;
+  return url;
+}
+
+function resetText() {
+  transcript.replaceChildren();
+  get('stage').classList.remove('has-text');
+  get('answer').textContent = '';
+}
+get('clear').onclick = () => {
+  endListening();
+  resetText();
+  get('manual').value = '';
+};
+rehearsal.onchange = () => {
+  resetText();
+  render('idle', ui[10]);
+};
+
+function answerFor(url) {
+  const target = new URL(url);
+  return target.searchParams.get('q') || target.searchParams.get('search') ||
+    decodeURIComponent(target.pathname.split('/wiki/').pop()).replace(/_/g, ' ');
+}
+
+function accept(s, text) {
+  s.history = [s.history, text.trim()].filter(Boolean).join(' ');
+  const url = displaySpeech(s);
+  if (!url || revealed) return;
+  endListening();
+  get('manual').value = '';
+  if (rehearsal.checked) {
+    render('success', labels[0]);
+    get('answer').textContent = answerFor(url);
+    get('action').textContent = labels[1];
+    return;
+  }
+  revealed = true;
+  render('success', copy[2]);
+  location.assign(url);
 }
 function nativeStart(s) {
   let engine, timer, failures = 0;
@@ -126,8 +208,9 @@ function nativeStart(s) {
           failures = 0;
           accept(s, results.slice(first, consumed).map(r => r[0].transcript).join(' '));
         }
-        if (live()) get('transcript').textContent =
-          [s.history, ...results.slice(consumed).map(r => r[0].transcript)].join(' ').trim();
+        if (live() && (results.length > consumed || first === consumed)) {
+          displaySpeech(s, results.slice(consumed).map(r => r[0].transcript).join(' '));
+        }
       };
       current.onerror = e => {
         if (live() && e.error !== 'no-speech') endListening(e.error === 'not-allowed' ? copy[6] : ui[6]);
@@ -175,22 +258,11 @@ async function localStart(s) {
     const source = context.createMediaStreamSource(stream);
     worker ??= new Worker('./whisper.js', {type:'module'});
     worker.onerror = fail;
-    worker.onmessage = ({data}) => {
-      if (session !== s) return;
-      if (data.error) return fail();
-      if (!s.ready) {
-        s.ready = true;
-        source.connect(node).connect(context.destination);
-      } else {
-        s.busy = false;
-        accept(s, data.text);
-        if (session !== s) return;
-      }
-      render('listening', ui[4]);
-      node.port.postMessage('listen');
-    };
-    node.port.onmessage = async ({data}) => {
-      if (session !== s || s.busy) return;
+    // Keep capturing while Whisper is working. Process completed phrases in order.
+    const queued = [];
+    async function processNext() {
+      if (session !== s || s.busy || !queued.length) return;
+      const data = queued.shift();
       s.busy = true;
       render('processing', ui[5]);
       try {
@@ -203,6 +275,28 @@ async function localStart(s) {
         const audio = (await offline.startRendering()).getChannelData(0);
         if (session === s) worker.postMessage({language, audio});
       } catch { fail(); }
+    }
+    worker.onmessage = ({data}) => {
+      if (session !== s) return;
+      if (data.error) return fail();
+      if (!s.ready) {
+        s.ready = true;
+        source.connect(node).connect(context.destination);
+        node.port.postMessage('listen');
+      } else {
+        s.busy = false;
+        accept(s, data.text);
+        if (session !== s) return;
+      }
+      if (queued.length) processNext();
+      else render('listening', ui[4]);
+    };
+    node.port.onmessage = ({data}) => {
+      if (session !== s) return;
+      if (queued.length >= 4) return endListening(labels[3]);
+      node.port.postMessage('listen');
+      queued.push(data);
+      processNext();
     };
     worker.postMessage({language});
   } catch (error) { fail(error); }
@@ -213,7 +307,8 @@ get('listen').onclick = () => {
   revealed = false;
   session = {history:''};
   get('manual').setCustomValidity('');
-  get('transcript').textContent = '';
+  resetText();
+  rehearsal.disabled = true;
   local.disabled = true;
   for (const panel of document.querySelectorAll('details')) panel.open = false;
   render('loading', local.checked ? ui[3] : copy[1]);
@@ -223,15 +318,24 @@ get('listen').onclick = () => {
 get('form').onsubmit = e => {
   e.preventDefault();
   endListening();
+  resetText();
   accept({history:''}, get('manual').value);
-  if (!revealed) {
+  if (get('answer').textContent) {
+    get('manual').blur();
+    get('settings').open = false;
+    get('stage').scrollIntoView({block:'nearest'});
+  }
+  if (!revealed && !get('answer').textContent) {
     render('error', ui[11]);
     get('manual').setCustomValidity(ui[11]);
     get('manual').reportValidity();
   }
 };
 get('manual').oninput = () => get('manual').setCustomValidity('');
-window.addEventListener('pagehide', () => endListening());
-window.addEventListener('pageshow', () => { revealed = false; endListening(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) endListening(); });
+window.addEventListener('pagehide', () => {
+  if (session) endListening();
+  if (!rehearsal.checked) resetText();
+});
+window.addEventListener('pageshow', () => { revealed = false; if (!get('answer').textContent) endListening(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && session) endListening(); });
 endListening();
