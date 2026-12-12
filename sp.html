@@ -1,201 +1,35 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Passport</title>
-    	<style>
-		body{
-			background-color: black;
-			color: white;
-			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-		}
-		h1{
-			text-align:center;
-		}
-		p{
-			font-size: 1.25em;
-		}
-	</style>
-</head> 
-<body><br><br>
-   <h1>Escucha del Micrófono en Tiempo Real</h1> <br><br><br>
-<p id="result-text">El texto capturado se mostrará aquí...</p> <br>
-<p id="selected-country">País seleccionado: </p> <br>
-
-
-    <script>
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        let recognition;
-        let isListening = false;
-
-        // Correspondance entre les cartes et les pays
-const cardToCountry = {
-    "as de pica": "bandera de Brasil",
-    "2 de pica": "bandera de China",
-    "dos de pica": "bandera de China",
-    "3 de pica": "bandera de Israel",
-    "tres de pica": "bandera de Israel",
-    "4 de pica": "bandera de Corea del Sur",
-    "cuatro de pica": "bandera de Corea del Sur",
-    "5 de pica": "bandera de Alemania",
-    "cinco de pica": "bandera de Alemania",
-    "6 de pica": "bandera de Georgia",
-    "seis de pica": "bandera de Georgia",
-    "7 de pica": "bandera de Rusia",
-    "siete de pica": "bandera de Rusia",
-    "8 de pica": "bandera de Italia",
-    "ocho de pica": "bandera de Italia",
-    "9 de pica": "bandera de Canadá",
-    "nueve de pica": "bandera de Canadá",
-    "10 de pica": "bandera de Polonia",
-    "diez de pica": "bandera de Polonia",
-    "jota de pica": "bandera de Tailandia",
-    "reina de pica": "bandera de Ucrania",
-    "rey de pica": "bandera de Panamá",
-    "as de corazón": "bandera de Uruguay",
-    "2 de corazón": "bandera de Argentina",
-    "dos de corazón": "bandera de Argentina",
-    "3 de corazón": "bandera de Mauricio",
-    "tres de corazón": "bandera de Mauricio",
-    "4 de corazón": "bandera de las Bahamas",
-    "cuatro de corazón": "bandera de las Bahamas",
-    "5 de corazón": "bandera de Camerún",
-    "cinco de corazón": "bandera de Camerún",
-    "6 de corazón": "bandera de Jamaica",
-    "seis de corazón": "bandera de Jamaica",
-    "7 de corazón": "bandera de España",
-    "siete de corazón": "bandera de España",
-    "8 de corazón": "bandera de Francia",
-    "ocho de corazón": "bandera de Francia",
-    "9 de corazón": "bandera de Grecia",
-    "nueve de corazón": "bandera de Grecia",
-    "10 de corazón": "bandera de Seychelles",
-    "diez de corazón": "bandera de Seychelles",
-    "jota de corazón": "bandera de Irlanda",
-    "reina de corazón": "bandera de Colombia",
-    "rey de corazón": "bandera de Portugal",
-    "as de trébol": "bandera de Suiza",
-    "2 de trébol": "bandera de Marruecos",
-    "dos de trébol": "bandera de Marruecos",
-    "3 de trébol": "bandera de Austria",
-    "tres de trébol": "bandera de Austria",
-    "4 de trébol": "bandera de Argelia",
-    "cuatro de trébol": "bandera de Argelia",
-    "5 de trébol": "bandera de Noruega",
-    "cinco de trébol": "bandera de Noruega",
-    "6 de trébol": "bandera de los EE.UU.",
-    "seis de trébol": "bandera de los EE.UU.",
-    "7 de trébol": "bandera de Turquía",
-    "siete de trébol": "bandera de Turquía",
-    "8 de trébol": "bandera de Filipinas",
-    "ocho de trébol": "bandera de Filipinas",
-    "9 de trébol": "bandera de Tanzania",
-    "nueve de trébol": "bandera de Tanzania",
-    "10 de trébol": "bandera de Japón",
-    "diez de trébol": "bandera de Japón",
-    "jota de trébol": "bandera de Rumanía",
-    "reina de trébol": "bandera de Finlandia",
-    "rey de trébol": "bandera de Guyana",
-    "as de diamante": "bandera de Sudáfrica",
-    "2 de diamante": "bandera de la India",
-    "dos de diamante": "bandera de la India",
-    "3 de diamante": "bandera de Dinamarca",
-    "tres de diamante": "bandera de Dinamarca",
-    "4 de diamante": "bandera de Suecia",
-    "cuatro de diamante": "bandera de Suecia",
-    "5 de diamante": "bandera de Laos",
-    "cinco de diamante": "bandera de Laos",
-    "6 de diamante": "bandera de Bélgica",
-    "seis de diamante": "bandera de Bélgica",
-    "7 de diamante": "bandera de Australia",
-    "siete de diamante": "bandera de Australia",
-    "8 de diamante": "bandera de los Países Bajos",
-    "ocho de diamante": "bandera de los Países Bajos",
-    "9 de diamante": "bandera de Vietnam",
-    "nueve de diamante": "bandera de Vietnam",
-    "10 de diamante": "bandera del Reino Unido",
-    "diez de diamante": "bandera del Reino Unido",
-    "jota de diamante": "bandera de Perú",
-    "reina de diamante": "bandera de Túnez",
-    "rey de diamante": "bandera de Macedonia"
-};
-
-
-        function startRecognition() {
-            if (!isListening) {
-                recognition.start();
-                isListening = true;
-                console.log('Reconnaissance vocale commencée.');
-            }
-        }
-
-        function stopRecognition() {
-            if (isListening) {
-                recognition.stop();
-                isListening = false;
-                console.log('Reconnaissance vocale arrêtée.');
-            }
-        }
-
-        function analyzeTranscript(transcript) {
-            // Parcourir toutes les cartes possibles pour trouver une correspondance
-            for (let card in cardToCountry) {
-                if (transcript.includes(card)) {
-                    const country = cardToCountry[card];
-                    document.getElementById('selected-country').textContent = `País seleccionado: ${country}`;
-
-                    // Rediriger vers Google Images avec le pays sélectionné
-                    const googleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(country)}&hl=fr&tbm=isch`;
-                    window.location.href = googleSearchUrl;
-                    break;
-                }
-            }
-        }
-
-        if (SpeechRecognition) {
-            recognition = new SpeechRecognition();
-            recognition.lang = 'es-ES';
-            recognition.continuous = true;
-            recognition.interimResults = true;
-
-            const resultText = document.getElementById('result-text');
-
-            recognition.onresult = (event) => {
-                let transcript = '';
-                for (let i = 0; i < event.results.length; i++) {
-                    transcript += event.results[i][0].transcript;
-                }
-                resultText.textContent = transcript;
-
-                analyzeTranscript(transcript.toLowerCase());
-            };
-
-            recognition.onerror = (event) => {
-                console.error('Erreur de reconnaissance vocale :', event.error);
-                stopRecognition();
-                startRecognition();
-            };
-
-            recognition.onend = () => {
-                console.log('Reconnaissance vocale terminée.');
-                isListening = false;
-                startRecognition();
-            };
-
-            document.addEventListener('DOMContentLoaded', () => {
-                startRecognition();
-            });
-
-            window.addEventListener('focus', () => {
-                if (!isListening) {
-                    startRecognition();
-                }
-            });
-
-        } else {
-            alert("Votre navigateur ne supporte pas la reconnaissance vocale.");
-        }
-    </script>
-</body>
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passport</title>
+<style>
+  :root { color-scheme: dark }
+  body { margin:0; background:#08090b; color:#f4f5f6; font:1rem/1.5 system-ui,sans-serif }
+  main { max-width:32rem; margin:auto; padding:6vh 6vw }
+  h1 { font-size:1.55rem; margin-bottom:2rem }
+  button,input,select { font:inherit; border:0; padding:.75rem; border-radius:.6rem; min-width:0 }
+  button,summary,select { cursor:pointer }
+  #listen { width:100%; background:#cef4df; color:#102820; font-weight:650 }
+  #status { text-align:center }
+  #transcript { overflow-wrap:anywhere; min-height:3rem }
+  form { display:flex; gap:.4rem }
+  #manual { flex:1 }
+  #note { font-size:.86rem; color:#aab1bb }
+  details { border-top:1px solid #333; padding-top:1rem; margin-top:2rem }
+  select { margin-top:1rem }
+</style>
+<main>
+  <h1>Passport</h1>
+  <button id="listen"></button>
+  <p id="status" role="status"></p>
+  <label><input id="local" type="checkbox"> <span id="mode"></span></label>
+  <p id="note"></p>
+  <p id="transcript"></p>
+  <form id="form"><input id="manual" autocomplete="off" required><button id="submit"></button></form>
+</main>
+<script>const language = 'es';</script>
+<script src="./es.js"></script>
+<script src="./trick.js"></script>
+<script src="./voice.js"></script>
 </html>

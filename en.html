@@ -1,199 +1,35 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Passport</title>
-    	<style>
-		body{
-			background-color: black;
-			color: white;
-			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-		}
-		h1{
-			text-align:center;
-		}
-		p{
-			font-size: 1.25em;
-		}
-	</style>
-</head>
-<body><br><br>
-  <h1>Real-Time Microphone Listening</h1> <br><br><br>
-  <p id="result-text">Captured text will be displayed here...</p> <br>
-  <p id="selected-country">Selected Country: </p> <br>
-    <script>
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        let recognition;
-        let isListening = false;
-
-        // Correspondance entre les cartes et les pays
-const cardToCountry = {
-    "ace of spades": "flag of Brazil",
-    "2 of spades": "flag of China",
-    "two of spades": "flag of China",
-    "3 of spades": "flag of Israel",
-    "three of spades": "flag of Israel",
-    "4 of spades": "flag of South Korea",
-    "four of spades": "flag of South Korea",
-    "5 of spades": "flag of Germany",
-    "five of spades": "flag of Germany",
-    "6 of spades": "flag of Georgia",
-    "six of spades": "flag of Georgia",
-    "7 of spades": "flag of Russia",
-    "seven of spades": "flag of Russia",
-    "8 of spades": "flag of Italy",
-    "eight of spades": "flag of Italy",
-    "9 of spades": "flag of Canada",
-    "nine of spades": "flag of Canada",
-    "10 of spades": "flag of Poland",
-    "ten of spades": "flag of Poland",
-    "jack of spades": "flag of Thailand",
-    "queen of spades": "flag of Ukraine",
-    "king of spades": "flag of Panama",
-    "ace of hearts": "flag of Uruguay",
-    "2 of hearts": "flag of Argentina",
-    "two of hearts": "flag of Argentina",
-    "3 of hearts": "flag of Mauritius",
-    "three of hearts": "flag of Mauritius",
-    "4 of hearts": "flag of the Bahamas",
-    "four of hearts": "flag of the Bahamas",
-    "5 of hearts": "flag of Cameroon",
-    "five of hearts": "flag of Cameroon",
-    "6 of hearts": "flag of Jamaica",
-    "six of hearts": "flag of Jamaica",
-    "7 of hearts": "flag of Spain",
-    "seven of hearts": "flag of Spain",
-    "8 of hearts": "flag of France",
-    "eight of hearts": "flag of France",
-    "9 of hearts": "flag of Greece",
-    "nine of hearts": "flag of Greece",
-    "10 of hearts": "flag of Seychelles",
-    "ten of hearts": "flag of Seychelles",
-    "jack of hearts": "flag of Ireland",
-    "queen of hearts": "flag of Colombia",
-    "king of hearts": "flag of Portugal",
-    "ace of clubs": "flag of Switzerland",
-    "2 of clubs": "flag of Morocco",
-    "two of clubs": "flag of Morocco",
-    "3 of clubs": "flag of Austria",
-    "three of clubs": "flag of Austria",
-    "4 of clubs": "flag of Algeria",
-    "four of clubs": "flag of Algeria",
-    "5 of clubs": "flag of Norway",
-    "five of clubs": "flag of Norway",
-    "6 of clubs": "flag of the USA",
-    "six of clubs": "flag of the USA",
-    "7 of clubs": "flag of Turkey",
-    "seven of clubs": "flag of Turkey",
-    "8 of clubs": "flag of the Philippines",
-    "eight of clubs": "flag of the Philippines",
-    "9 of clubs": "flag of Tanzania",
-    "nine of clubs": "flag of Tanzania",
-    "10 of clubs": "flag of Japan",
-    "ten of clubs": "flag of Japan",
-    "jack of clubs": "flag of Romania",
-    "queen of clubs": "flag of Finland",
-    "king of clubs": "flag of Guyana",
-    "ace of diamonds": "flag of South Africa",
-    "2 of diamonds": "flag of India",
-    "two of diamonds": "flag of India",
-    "3 of diamonds": "flag of Denmark",
-    "three of diamonds": "flag of Denmark",
-    "4 of diamonds": "flag of Sweden",
-    "four of diamonds": "flag of Sweden",
-    "5 of diamonds": "flag of Laos",
-    "five of diamonds": "flag of Laos",
-    "6 of diamonds": "flag of Belgium",
-    "six of diamonds": "flag of Belgium",
-    "7 of diamonds": "flag of Australia",
-    "seven of diamonds": "flag of Australia",
-    "8 of diamonds": "flag of the Netherlands",
-    "eight of diamonds": "flag of the Netherlands",
-    "9 of diamonds": "flag of Vietnam",
-    "nine of diamonds": "flag of Vietnam",
-    "10 of diamonds": "flag of the United Kingdom",
-    "ten of diamonds": "flag of the United Kingdom",
-    "jack of diamonds": "flag of Peru",
-    "queen of diamonds": "flag of Tunisia",
-    "king of diamonds": "flag of Macedonia"
-};
-
-
-        function startRecognition() {
-            if (!isListening) {
-                recognition.start();
-                isListening = true;
-                console.log('Reconnaissance vocale commencée.');
-            }
-        }
-
-        function stopRecognition() {
-            if (isListening) {
-                recognition.stop();
-                isListening = false;
-                console.log('Reconnaissance vocale arrêtée.');
-            }
-        }
-
-        function analyzeTranscript(transcript) {
-            // Parcourir toutes les cartes possibles pour trouver une correspondance
-            for (let card in cardToCountry) {
-                if (transcript.includes(card)) {
-                    const country = cardToCountry[card];
-                    document.getElementById('selected-country').textContent = `Selected Country : ${country}`;
-
-                    // Rediriger vers Google Images avec le pays sélectionné
-                    const googleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(country)}&hl=fr&tbm=isch`;
-                    window.location.href = googleSearchUrl;
-                    break;
-                }
-            }
-        }
-
-        if (SpeechRecognition) {
-            recognition = new SpeechRecognition();
-            recognition.lang = 'en-US';
-            recognition.continuous = true;
-            recognition.interimResults = true;
-
-            const resultText = document.getElementById('result-text');
-
-            recognition.onresult = (event) => {
-                let transcript = '';
-                for (let i = 0; i < event.results.length; i++) {
-                    transcript += event.results[i][0].transcript;
-                }
-                resultText.textContent = transcript;
-
-                analyzeTranscript(transcript.toLowerCase());
-            };
-
-            recognition.onerror = (event) => {
-                console.error('Erreur de reconnaissance vocale :', event.error);
-                stopRecognition();
-                startRecognition();
-            };
-
-            recognition.onend = () => {
-                console.log('Reconnaissance vocale terminée.');
-                isListening = false;
-                startRecognition();
-            };
-
-            document.addEventListener('DOMContentLoaded', () => {
-                startRecognition();
-            });
-
-            window.addEventListener('focus', () => {
-                if (!isListening) {
-                    startRecognition();
-                }
-            });
-
-        } else {
-            alert("Votre navigateur ne supporte pas la reconnaissance vocale.");
-        }
-    </script>
-</body>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Passport</title>
+<style>
+  :root { color-scheme: dark }
+  body { margin:0; background:#08090b; color:#f4f5f6; font:1rem/1.5 system-ui,sans-serif }
+  main { max-width:32rem; margin:auto; padding:6vh 6vw }
+  h1 { font-size:1.55rem; margin-bottom:2rem }
+  button,input,select { font:inherit; border:0; padding:.75rem; border-radius:.6rem; min-width:0 }
+  button,summary,select { cursor:pointer }
+  #listen { width:100%; background:#cef4df; color:#102820; font-weight:650 }
+  #status { text-align:center }
+  #transcript { overflow-wrap:anywhere; min-height:3rem }
+  form { display:flex; gap:.4rem }
+  #manual { flex:1 }
+  #note { font-size:.86rem; color:#aab1bb }
+  details { border-top:1px solid #333; padding-top:1rem; margin-top:2rem }
+  select { margin-top:1rem }
+</style>
+<main>
+  <h1>Passport</h1>
+  <button id="listen"></button>
+  <p id="status" role="status"></p>
+  <label><input id="local" type="checkbox"> <span id="mode"></span></label>
+  <p id="note"></p>
+  <p id="transcript"></p>
+  <form id="form"><input id="manual" autocomplete="off" required><button id="submit"></button></form>
+</main>
+<script>const language = 'en';</script>
+<script src="./en.js"></script>
+<script src="./trick.js"></script>
+<script src="./voice.js"></script>
 </html>
