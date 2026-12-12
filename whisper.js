@@ -8,7 +8,7 @@ self.onmessage = async ({data}) => {
     transcribe ??= await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny');
     if (!data.audio) return self.postMessage({ready:true});
     const {text} = await transcribe(data.audio, {
-      language: {fr:'french', en:'english', es:'spanish'}[data.language],
+      language: {fr:'french', en:'english', es:'spanish', it:'italian', de:'german'}[data.language],
       task:'transcribe', do_sample:false
     });
     self.postMessage({text});
